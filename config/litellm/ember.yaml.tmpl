@@ -31,7 +31,7 @@ model_list:
     litellm_params: {model: "openai/${CODEX_GPT6_MODEL}", api_base: "${CODEX_BASE_URL}/v1", api_key: "os.environ/CODEX_PROXY_KEY"}
 
 router_settings:
-  num_retries: 1
+  num_retries: 2
   timeout: 300
 
 general_settings:
@@ -43,3 +43,21 @@ litellm_settings:
   drop_params: true
   request_timeout: 300
   turn_off_message_logging: ${LITELLM_TURN_OFF_MESSAGE_LOGGING}
+  # Auto failover (ADR 0014): local-first, escalate to cloud after num_retries
+  # exhausted on the local group. Keys are model groups (the model_name values above).
+  fallbacks:
+    - local-fast: [cloud-fast]
+    - local-smart: [cloud-glm]
+    - local-code: [cloud-glm, cloud-gpt6]
+  # oMLX models have small context windows; long-context prompts go straight
+  # to cloud (no point retrying locally on the same error).
+  context_window_fallbacks:
+    - local-fast: [cloud-fast]
+    - local-smart: [cloud-glm]
+    - local-code: [cloud-glm]
+    - local-vision: [cloud-glm]
+# Planned backends (ADR 0014) — uncomment + add env vars (LMSTUDIO_MODEL,
+# LMSTUDIO_BASE_URL, LMSTUDIO_API_KEY) when the LM Studio backend is live:
+#  - model_name: local-gpu          # LM Studio, gaming PC (server must run on :1234)
+#    litellm_params: {model: "openai/LMSTUDIO_MODEL", api_base: "LMSTUDIO_BASE_URL/v1", api_key: "os.environ/LMSTUDIO_API_KEY"}
+#  - model_name: local-cpu          # CPU inference on the Z6 TrueNAS app, post-build (Z6CPU_MODEL/BASE_URL/API_KEY)

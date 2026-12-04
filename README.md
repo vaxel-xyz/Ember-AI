@@ -75,6 +75,13 @@ backing model is `.env`-driven (see `config/litellm/ember.yaml.tmpl`). Current m
 Alias tiers (ADR 0010, amended 2026-09-17): `ember-` = local non-LLM services
 (embed/rerank/stt/tts), `local-` = oMLX LLM/chat, `cloud-` = remote providers.
 
+Auto failover (ADR 0014 in the Vaxel homelab repo): LiteLLM retries a local group
+`num_retries: 2`, then escalates — `local-fast` → `cloud-fast`,
+`local-smart` → `cloud-glm`, `local-code` → `cloud-glm` → `cloud-gpt6`.
+Context-window overflows skip the retry and go straight to cloud. Planned backends
+(LM Studio on the gaming PC, CPU inference on the Z6) sit commented in
+`config/litellm/ember.yaml.tmpl` until they are live.
+
 `ember-rerank` routes through LiteLLM with the `jina_ai/` provider prefix, which matches the
 Cohere/Jina-shaped `/v1/rerank` oMLX serves; validated against the live stack with scores
 identical to a direct oMLX call. Rationale in

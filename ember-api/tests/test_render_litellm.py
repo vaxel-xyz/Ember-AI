@@ -45,6 +45,19 @@ def test_alias_prefixes_match_their_tier():
     assert by["cloud-gpt6"] == {"model": "openai/gpt-6", "api_base": "http://172.20.142.7:8787/v1", "api_key": "os.environ/CODEX_PROXY_KEY"}
 
 
+def test_fallbacks_escalate_local_to_cloud():
+    """ADR 0014: local-first routing, cloud escalation on error / context overflow."""
+    out = yaml.safe_load(render_config.render(TMPL, ENV))
+    by = {m["model_name"] for m in out["model_list"]}
+    fb = out["litellm_settings"]["fallbacks"]
+    targets = {t for d in fb for targets_ in d.values() for t in targets_}
+    assert targets <= by, "fallback targets must be registered model groups"
+    smart = next(d for d in fb if "local-smart" in d)
+    assert smart["local-smart"] == ["cloud-glm"]
+    cwf = out["litellm_settings"]["context_window_fallbacks"]
+    assert {t for d in cwf for targets_ in d.values() for t in targets_} <= by
+
+
 def test_non_chat_aliases_declare_their_mode():
     """Without model_info.mode LiteLLM's deep health check falls back to a chat completion,
 
