@@ -36,25 +36,34 @@ def bench(extra_flags, label, threads=16, quick=True):
            "-v", f"{MODEL_DIR}:/models:ro", IMAGE,
            "llama-bench", "-m", "/models/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
            "-p", "512" if quick else "2048", "-n", "128" if quick else "256",
-           "-t", str(threads), "-o", "csv"] + extra_flags
+           "-o", "csv"] + extra_flags
+    if "-t" not in extra_flags:
+        cmd += ["-t", str(threads)]
     print(f"  [{label}] {' '.join(extra_flags)}")
     try:
         out = subprocess.run(cmd, capture_output=True, text=True, timeout=1800).stdout
     except subprocess.TimeoutExpired:
         print("    TIMEOUT")
         return None, None
-    # llama-bench -o csv: header line ends with ...,t_ts (gen), maybe prompt columns.
+    # llama-bench -o csv emits one row per test: prefill rows have n_gen=0,
+    # generation rows have n_prompt=0 (or low); speed lives in avg_ts.
+    import csv as _csv
+    import io as _io
     gen = pre = None
     lines = [l for l in out.splitlines() if l.strip()]
     if len(lines) >= 2:
-        header = lines[0].split(",")
-        row = lines[1].split(",")
-        if len(header) == len(row):
-            for i, h in enumerate(header):
-                if "tg" in h or "t_ts" in h:
-                    gen = float(row[i])
-                if "tp" in h or "t_prompt" in h or "pp" in h:
-                    pre = float(row[i])
+        rows = list(_csv.DictReader(_io.StringIO("\n".join(lines))))
+        for row in rows:
+            try:
+                n_prompt = int(float(row.get("n_prompt", 0) or 0))
+                n_gen = int(float(row.get("n_gen", 0) or 0))
+                ts = float(row.get("avg_ts", 0) or 0)
+            except ValueError:
+                continue
+            if n_gen > 0 and ts:
+                gen = ts
+            elif n_prompt > 0 and ts:
+                pre = ts
     rec = {"label": label, "flags": " ".join(extra_flags), "gen_tok_s": gen, "prefill_tok_s": pre,
            "raw": out[-500:]}
     results["runs"].append(rec)
@@ -73,7 +82,7 @@ def sweep_ncmoe(quick=True):
     n = LAYERS
     stall = 0
     while n >= 0:
-        flags = ["-ngl", "99", "-fa", "on"] + (["--n-cpu-moe", str(n)] if n > 0 else ["-cmoe"])
+        flags = ["-ngl", "99", "-fa", "on", "--n-cpu-moe", str(n)]
         gen, pre = bench(flags, f"ncmoe{n}", quick=quick)
         if gen and gen > best["gen"]:
             best = {"gen": gen, "pre": pre, "ncmoe": n, "flags": flags}
