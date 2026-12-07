@@ -104,34 +104,82 @@ def sweep_ncmoe(quick=True):
     return best
 
 
-def sweep_cache(best, quick=True):
-    """--moe-cache-mib: GPU LRU cache of hot experts. Subject to 8 GB VRAM; keep 1 GB free."""
-    base = list(best["flags"]) if best.get("ncmoe", 0) >= 0 else ["-cmoe", "-ngl", "99", "-fa", "on"]
+def server_bench(flags, label, port=8081, max_tokens=256):
+    """Launch llama-server with the flags, probe a real chat request, report tok/s."""
+    name = f"qwen4-tune-{label}"
+    cmd = ["docker", "run", "-d", "--rm", "--name", name, "--gpus", "all",
+           "--entrypoint", "/app/llama-server",
+           "-v", f"{MODEL_DIR}:/models:ro", "-p", f"127.0.0.1:{port}:8080",
+           IMAGE, "-m", "/models/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+           "--jinja", "-c", "8192", "--host", "0.0.0.0", "--port", "8080"] + flags
+    import urllib.request as _u
+    subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+    t0 = time.time()
+    up = False
+    while time.time() - t0 < 420:
+        try:
+            if _u.urlopen(_u.Request(f"http://127.0.0.1:{port}/health"), timeout=5).status == 200:
+                up = True
+                break
+        except Exception:
+            time.sleep(5)
+    if not up:
+        subprocess.run(["docker", "rm", "-f", name], capture_output=True)
+        results["runs"].append({"label": label, "flags": " ".join(flags), "gen_tok_s": None,
+                                "prefill_tok_s": None, "error": "server never became healthy"})
+        print(f"    {label}: server failed to start")
+        return None
+    body = json.dumps({"model": "qwen4", "messages": [
+        {"role": "user", "content": "Write a detailed 300-word explanation of how a bicycle drivetrain works."}],
+        "max_tokens": max_tokens}).encode()
+    req = _u.Request(f"http://127.0.0.1:{port}/v1/chat/completions", data=body,
+                     headers={"Content-Type": "application/json"})
+    d = json.load(_u.urlopen(req, timeout=600))
+    t = d.get("timings", {})
+    gen = round(1000 / t["predicted_per_token_ms"], 1) if t.get("predicted_per_token_ms") else None
+    pre = round(1000 / t["prompt_per_token_ms"], 1) if t.get("prompt_per_token_ms") else None
+    subprocess.run(["docker", "rm", "-f", name], capture_output=True)
+    results["runs"].append({"label": label, "flags": " ".join(flags), "gen_tok_s": gen, "prefill_tok_s": pre})
+    print(f"    {label}: {gen} tok/s gen, {pre} tok/s prefill")
+    save()
+    return gen
+
+
+def sweep_cache(best):
+    base = [str(f) for f in best["flags"]] + ["--metrics"]
     out_best = best
     for mib in [1024, 2048, 4096, 6144]:
         flags = base + ["--moe-cache-mib", str(mib)]
-        gen, pre = bench(flags, f"cache{mib}", quick=quick)
+        gen = server_bench(flags, f"cache{mib}")
         if gen and gen > out_best["gen"]:
-            out_best = {"gen": gen, "pre": pre, "ncmoe": best.get("ncmoe"), "flags": flags}
+            out_best = {**out_best, "gen": gen, "flags": flags}
     results["best_cache"] = out_best
     print(f"  BEST with cache: {out_best}")
     save()
     return out_best
 
 
-def sweep_threads_and_mtp(best, quick=True):
+def sweep_mtp(best):
+    out_best = best
+    for draft in [1, 2]:
+        flags = [str(f) for f in best["flags"]] + ["--metrics", "--spec-type", "draft-mtp", "--spec-draft-n-max", str(draft)]
+        gen = server_bench(flags, f"mtp{draft}")
+        if gen and gen > out_best["gen"]:
+            out_best = {**out_best, "gen": gen, "flags": flags}
+    results["best_final"] = out_best
+    save()
+    return out_best
+
+
+def sweep_threads(best, quick=True):
+    """llama-bench supports -t natively."""
     out_best = best
     for t in [8, 12, 16]:
-        flags = [x for x in best["flags"]] + ["-t", str(t)]
+        flags = [str(f) for f in best["flags"]] + ["-t", str(t)]
         gen, pre = bench(flags, f"t{t}", quick=quick)
         if gen and gen > out_best["gen"]:
             out_best = {**out_best, "gen": gen, "pre": pre, "flags": flags}
-    for draft in [1, 2]:
-        flags = [x for x in out_best["flags"]] + ["--spec-type", "draft-mtp", "--spec-draft-n-max", str(draft)]
-        gen, pre = bench(flags, f"mtp{draft}", quick=quick)
-        if gen and gen > out_best["gen"]:
-            out_best = {**out_best, "gen": gen, "pre": pre, "flags": flags}
-    results["best_final"] = out_best
+    results["best_threads"] = out_best
     save()
     return out_best
 
@@ -152,8 +200,9 @@ def main():
     else:
         best = sweep_ncmoe(quick=quick)
     if not args.quick or args.full or args.resume:
-        best = sweep_cache(best, quick=quick)
-        best = sweep_threads_and_mtp(best, quick=quick)
+        best = sweep_threads(best, quick=quick)
+        best = sweep_cache(best)
+        best = sweep_mtp(best)
 
     flags_list = list(best.get("flags") or [])  # type: ignore[arg-type]
     server_cmd = ("llama-server -m /models/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf "
