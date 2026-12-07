@@ -23,6 +23,8 @@ model_list:
     litellm_params: {model: "openai/${OMLX_CODE_MODEL}", api_base: "${OMLX_BASE_URL}/v1", api_key: "os.environ/OMLX_API_KEY"}
   - model_name: local-vision
     litellm_params: {model: "openai/${OMLX_VISION_MODEL}", api_base: "${OMLX_BASE_URL}/v1", api_key: "os.environ/OMLX_API_KEY"}
+  - model_name: local-qwen4
+    litellm_params: {model: "openai/${QWEN4_MODEL}", api_base: "${QWEN4_BASE_URL}/v1", api_key: "os.environ/QWEN4_API_KEY"}
   - model_name: cloud-fast
     litellm_params: {model: "openrouter/${OPENROUTER_FAST_MODEL}", api_key: "os.environ/OPENROUTER_API_KEY"}
   - model_name: cloud-glm
@@ -49,12 +51,14 @@ litellm_settings:
     - local-fast: [cloud-fast]
     - local-smart: [cloud-glm]
     - local-code: [cloud-glm, cloud-gpt6]
+    - local-qwen4: [cloud-glm]
   # oMLX models have small context windows; long-context prompts go straight
   # to cloud (no point retrying locally on the same error).
   context_window_fallbacks:
     - local-fast: [cloud-fast]
     - local-smart: [cloud-glm]
     - local-code: [cloud-glm]
+    - local-qwen4: [cloud-glm]
     - local-vision: [cloud-glm]
 # Planned backends (ADR 0014) — uncomment + add env vars (LMSTUDIO_MODEL,
 # LMSTUDIO_BASE_URL, LMSTUDIO_API_KEY) when the LM Studio backend is live:
