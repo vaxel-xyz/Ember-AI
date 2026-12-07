@@ -33,8 +33,9 @@ results = {"timestamp": time.strftime("%Y-%m-%dT%H:%M:%S"), "runs": []}
 def bench(extra_flags, label, threads=16, quick=True):
     """Run llama-bench once with the given extra flags; return (gen tok/s, prefill tok/s)."""
     cmd = ["docker", "run", "--rm", "--gpus", "all",
+           "--entrypoint", "/app/llama-bench",
            "-v", f"{MODEL_DIR}:/models:ro", IMAGE,
-           "llama-bench", "-m", "/models/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+           "-m", "/models/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
            "-p", "512" if quick else "2048", "-n", "128" if quick else "256",
            "-o", "csv"] + extra_flags
     if "-t" not in extra_flags:
