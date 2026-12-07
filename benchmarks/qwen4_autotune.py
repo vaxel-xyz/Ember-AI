@@ -82,17 +82,21 @@ def sweep_ncmoe(quick=True):
     best = {"gen": -1}
     n = LAYERS
     stall = 0
+    failures = 0
     while n >= 0:
         flags = ["-ngl", "99", "-fa", "on", "--n-cpu-moe", str(n)]
         gen, pre = bench(flags, f"ncmoe{n}", quick=quick)
-        if gen and gen > best["gen"]:
-            best = {"gen": gen, "pre": pre, "ncmoe": n, "flags": flags}
-            stall = 0
-        else:
-            stall += 1
-            if stall >= 2:
-                print(f"  stalled 2 rounds below best; stopping at n={n}")
+        if gen is None:
+            # likely VRAM exhaustion: crossing below the fit boundary
+            failures += 1
+            if failures >= 2:
+                print(f"  2 consecutive run failures — VRAM boundary crossed at n={n}")
                 break
+        elif gen > best["gen"]:
+            best = {"gen": gen, "pre": pre, "ncmoe": n, "flags": flags}
+            failures = 0
+        else:
+            failures = 0
         n -= 2
     results["best_ncmoe"] = best
     print(f"  BEST n-cpu-moe: {best}")
@@ -136,11 +140,18 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--quick", action="store_true", default=True)
     ap.add_argument("--full", action="store_true")
+    ap.add_argument("--resume", action="store_true", help="reuse saved best_ncmoe and run full phases")
     args = ap.parse_args()
     quick = not args.full
 
-    best = sweep_ncmoe(quick=quick)
-    if not args.quick:
+    if args.resume and os.path.exists(RESULTS):
+        with open(RESULTS) as f:
+            saved = json.load(f)
+        best = saved.get("best_ncmoe") or {"gen": -1, "flags": ["-ngl", "99", "-fa", "on", "--n-cpu-moe", "30"]}
+        print(f"RESUME: reusing best_ncmoe {best}")
+    else:
+        best = sweep_ncmoe(quick=quick)
+    if not args.quick or args.full or args.resume:
         best = sweep_cache(best, quick=quick)
         best = sweep_threads_and_mtp(best, quick=quick)
 
