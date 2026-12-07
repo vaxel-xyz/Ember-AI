@@ -1,0 +1,145 @@
+{
+ "timestamp": "2026-12-07T12:16:59",
+ "raw": {
+  "gen_speed": {
+   "runs": [
+    {
+     "ok": true,
+     "status": 200,
+     "wall_s": 25.78,
+     "served_model": "unsloth/Qwen4-35B-A3B-GGUF",
+     "prompt_n": 39,
+     "prefill_tok_s": 12.0,
+     "gen_tok_s": 17.8,
+     "gen_tokens": 400,
+     "content": "",
+     "reasoning_tokens_est": 279,
+     "finish": "length"
+    },
+    {
+     "ok": true,
+     "status": 200,
+     "wall_s": 23.72,
+     "served_model": "unsloth/Qwen4-35B-A3B-GGUF",
+     "prompt_n": 4,
+     "prefill_tok_s": 7.4,
+     "gen_tok_s": 17.3,
+     "gen_tokens": 400,
+     "content": "",
+     "reasoning_tokens_est": 282,
+     "finish": "length"
+    },
+    {
+     "ok": true,
+     "status": 200,
+     "wall_s": 21.74,
+     "served_model": "unsloth/Qwen4-35B-A3B-GGUF",
+     "prompt_n": 4,
+     "prefill_tok_s": 9.0,
+     "gen_tok_s": 18.8,
+     "gen_tokens": 400,
+     "content": "",
+     "reasoning_tokens_est": 296,
+     "finish": "length"
+    }
+   ],
+   "median_tok_s": 17.8,
+   "spread": [
+    17.3,
+    18.8
+   ]
+  },
+  "prefill_scaling": [
+   {
+    "label": "~1k tok",
+    "prompt_n": 942,
+    "prefill_tok_s": 79.6,
+    "wall_s": 16.63,
+    "ok": true,
+    "error_head": ""
+   },
+   {
+    "label": "~2.5k tok",
+    "prompt_n": 1881,
+    "prefill_tok_s": 92.3,
+    "wall_s": 25.63,
+    "ok": true,
+    "error_head": ""
+   },
+   {
+    "label": "~5k tok",
+    "prompt_n": 3020,
+    "prefill_tok_s": 103.9,
+    "wall_s": 33.49,
+    "ok": true,
+    "error_head": ""
+   }
+  ],
+  "context_ceiling": {
+   "prompt_n": null,
+   "status": 400,
+   "ok_flag": false,
+   "error_head": "{\"error\":{\"code\":400,\"message\":\"request (20502 tokens) exceeds the available context size (8192 tokens), try increasing it\",\"type\":\"exceed_context_size_error\",\"n_prompt_tokens\":20502,\"n_ctx\":8192}}",
+   "note": "Studio launched with -c 8192"
+  }
+ },
+ "gate": {
+  "routing": {
+   "alias": "local-qwen4",
+   "served_model": "unsloth/Qwen4-35B-A3B-GGUF",
+   "expected": "unsloth/Qwen4-35B-A3B-GGUF",
+   "pass": true,
+   "probe": {
+    "ok": true,
+    "status": 200,
+    "wall_s": 5.29,
+    "served_model": "unsloth/Qwen4-35B-A3B-GGUF",
+    "prompt_n": 27,
+    "prefill_tok_s": 18.5,
+    "gen_tok_s": 16.2,
+    "gen_tokens": 62,
+    "content": "routed",
+    "reasoning_tokens_est": 42,
+    "finish": "stop"
+   }
+  },
+  "context_fallback": {
+   "served_model": "z-ai/glm-5.3-flash",
+   "pass": true,
+   "probe": {
+    "ok": true,
+    "status": 200,
+    "wall_s": 2.22
+   }
+  }
+ },
+ "quality": {
+  "checks": [
+   {
+    "name": "math_391",
+    "pass": true,
+    "detail": "391",
+    "gen_tok_s": 13.2
+   },
+   {
+    "name": "json_strict",
+    "pass": true,
+    "detail": "{\"city\": \"York\"}",
+    "gen_tok_s": 14.0
+   },
+   {
+    "name": "concept_put_idempotent",
+    "pass": true,
+    "detail": "Making the same PUT request repeatedly has no additional effect on the server's ",
+    "gen_tok_s": 16.0
+   },
+   {
+    "name": "agent_tool_json",
+    "pass": true,
+    "detail": "```json\n{\"tool\": \"get_weather\", \"args\": {\"location\": \"Leeds\"}}\n```",
+    "gen_tok_s": 13.2
+   }
+  ],
+  "reasoning_note": "server launched with --reasoning on; reasoning tokens count against max_tokens"
+ }
+}
