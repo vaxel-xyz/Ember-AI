@@ -16,7 +16,7 @@ ENV = {
     "OMLX_STT_MODEL": "parakeet-tdt-0.6b-v3", "OMLX_TTS_MODEL": "Kokoro-82M-bf16", "OMLX_RERANK_MODEL": "bge-reranker-v2-m3",
     "OPENROUTER_FAST_MODEL": "inception/mercury-2.5", "OPENROUTER_GLM_MODEL": "z-ai/glm-5.3-flash",
 "LITELLM_TURN_OFF_MESSAGE_LOGGING": "true",
-    "QWEN4_BASE_URL": "http://172.20.142.4:11599", "QWEN4_MODEL": "qwen4", "QWEN4_API_KEY": "qwen4-k",
+    "QWEN4_BASE_URL": "http://172.20.142.4:11599", "QWEN4_MODEL": "qwen4",
 }
 TMPL = (ROOT / "config/litellm/ember.yaml.tmpl").read_text()
 

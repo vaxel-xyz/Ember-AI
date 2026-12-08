@@ -23,7 +23,7 @@ model_list:
   - model_name: local-vision
     litellm_params: {model: "openai/${OMLX_VISION_MODEL}", api_base: "${OMLX_BASE_URL}/v1", api_key: "os.environ/OMLX_API_KEY"}
   - model_name: local-qwen4
-    litellm_params: {model: "openai/${QWEN4_MODEL}", api_base: "${QWEN4_BASE_URL}/v1", api_key: "os.environ/QWEN4_API_KEY"}
+    litellm_params: {model: "openai/${QWEN4_MODEL}", api_base: "${QWEN4_BASE_URL}/v1", api_key: "sk-local-qwen4"}  # llama-server is keyless on the LAN
   - model_name: cloud-fast
     litellm_params: {model: "openrouter/${OPENROUTER_FAST_MODEL}", api_key: "os.environ/OPENROUTER_API_KEY"}
   - model_name: cloud-glm
