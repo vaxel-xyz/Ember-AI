@@ -1,7 +1,6 @@
 # Rendered at container start by render-config.py. Placeholders come from the environment.
 # Alias scheme (ADR 0010, amended 2026-09-17): ember- = local non-LLM services (embed/rerank/stt/tts);
-# local- = oMLX LLM/chat; cloud- = remote providers (OpenRouter; cloud-gpt6 via the Codex-subscription
-# bridge, ADR 0011).
+# local- = oMLX LLM/chat; cloud- = remote providers (OpenRouter). Codex-subscription bridge (ADR 0011) retired with Docker01, 2026-12-07.
 model_list:
   - model_name: ember-embed
     litellm_params: {model: "openai/${OMLX_EMBED_MODEL}", api_base: "${OMLX_BASE_URL}/v1", api_key: "os.environ/OMLX_API_KEY", encoding_format: "float"}
@@ -29,8 +28,6 @@ model_list:
     litellm_params: {model: "openrouter/${OPENROUTER_FAST_MODEL}", api_key: "os.environ/OPENROUTER_API_KEY"}
   - model_name: cloud-glm
     litellm_params: {model: "openrouter/${OPENROUTER_GLM_MODEL}", api_key: "os.environ/OPENROUTER_API_KEY"}
-  - model_name: cloud-gpt6
-    litellm_params: {model: "openai/${CODEX_GPT6_MODEL}", api_base: "${CODEX_BASE_URL}/v1", api_key: "os.environ/CODEX_PROXY_KEY"}
 
 router_settings:
   num_retries: 2
@@ -50,7 +47,7 @@ litellm_settings:
   fallbacks:
     - local-fast: [cloud-fast]
     - local-smart: [cloud-glm]
-    - local-code: [cloud-glm, cloud-gpt6]
+    - local-code: [cloud-glm]
     - local-qwen4: [cloud-glm]
   # oMLX models have small context windows; long-context prompts go straight
   # to cloud (no point retrying locally on the same error).
