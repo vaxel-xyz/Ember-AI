@@ -1,0 +1,29 @@
+services:
+  qwen4:
+    image: ghcr.io/ggml-org/llama.cpp:server-vulkan-vb77c8b5
+    container_name: qwen4-llama-server
+    restart: unless-stopped
+    devices:
+      - /dev/kfd
+      - /dev/dri
+    group_add:
+      - video
+      - render
+    security_opt:
+      - seccomp=unconfined
+    volumes:
+      - /mnt/NVME/APPS/qwen4:/models:ro
+    ports:
+      - "11599:8080"
+    # MI50 32GB: whole 4-bit model in HBM2, zero CPU offload.
+    # Vulkan build (flash-attn works on gfx906 there; ROCm path does not).
+    entrypoint: /app/llama-server
+    command: >
+      -m /models/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf
+      --jinja -c 65536 --host 0.0.0.0 --port 8080 --metrics
+      -ngl 99 -fa on
+      -b 4096 -ubatch 2048
+      --cache-reuse 256 --keep -1
+      --load-mode none
+    environment:
+      - GGML_VK_VISIBLE_DEVICES=0

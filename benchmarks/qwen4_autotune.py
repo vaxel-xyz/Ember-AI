@@ -32,8 +32,9 @@ results = {"timestamp": time.strftime("%Y-%m-%dT%H:%M:%S"), "runs": []}
 
 def bench(extra_flags, label, threads=16, quick=True):
     """Run llama-bench once with the given extra flags; return (gen tok/s, prefill tok/s)."""
-    cmd = ["docker", "run", "--rm", "--gpus", "all",
-           "--entrypoint", "/app/llama-bench",
+    cmd = ["docker", "run", "--rm"] + os.environ.get(
+        "LLAMA_DEVICE_FLAGS", "--gpus all").split() + \
+        ["--entrypoint", "/app/llama-bench",
            "-v", f"{MODEL_DIR}:/models:ro", IMAGE,
            "-m", "/models/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
            "-p", "512" if quick else "2048", "-n", "128" if quick else "256",
@@ -107,8 +108,9 @@ def sweep_ncmoe(quick=True):
 def server_bench(flags, label, port=8081, max_tokens=256):
     """Launch llama-server with the flags, probe a real chat request, report tok/s."""
     name = f"qwen4-tune-{label}"
-    cmd = ["docker", "run", "-d", "--rm", "--name", name, "--gpus", "all",
-           "--entrypoint", "/app/llama-server",
+    cmd = ["docker", "run", "-d", "--rm", "--name", name] + os.environ.get(
+        "LLAMA_DEVICE_FLAGS", "--gpus all").split() + \
+        ["--entrypoint", "/app/llama-server",
            "-v", f"{MODEL_DIR}:/models:ro", "-p", f"127.0.0.1:{port}:8080",
            IMAGE, "-m", "/models/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
            "--jinja", "-c", "8192", "--host", "0.0.0.0", "--port", "8080"] + flags
@@ -189,10 +191,14 @@ def main():
     ap.add_argument("--quick", action="store_true", default=True)
     ap.add_argument("--full", action="store_true")
     ap.add_argument("--resume", action="store_true", help="reuse saved best_ncmoe and run full phases")
+    ap.add_argument("--mi50", action="store_true", help="AMD MI50 (Vulkan): skip CPU-offload/threads phases, full-GPU config")
     args = ap.parse_args()
     quick = not args.full
 
-    if args.resume and os.path.exists(RESULTS):
+    if args.mi50:
+        best = {"gen": -1, "flags": ["-ngl", "99", "-fa", "on", "-b", "4096", "-ubatch", "2048"]}
+        print("MI50 mode: full-GPU base config, skipping offload/threads sweeps")
+    elif args.resume and os.path.exists(RESULTS):
         with open(RESULTS) as f:
             saved = json.load(f)
         best = saved.get("best_ncmoe") or {"gen": -1, "flags": ["-ngl", "99", "-fa", "on", "--n-cpu-moe", "30"]}
@@ -200,9 +206,12 @@ def main():
     else:
         best = sweep_ncmoe(quick=quick)
     if not args.quick or args.full or args.resume:
-        best = sweep_threads(best, quick=quick)
-        best = sweep_cache(best)
-        best = sweep_mtp(best)
+        if args.mi50:
+            pass  # full-GPU config leaves nothing for cache/thread sweeps to change
+        else:
+            best = sweep_threads(best, quick=quick)
+            best = sweep_cache(best)
+            best = sweep_mtp(best)
 
     flags_list = list(best.get("flags") or [])  # type: ignore[arg-type]
     server_cmd = ("llama-server -m /models/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf "
