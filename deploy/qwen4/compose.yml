@@ -1,0 +1,15 @@
+services:
+  qwen4:
+    image: ghcr.io/ggml-org/llama.cpp:full-cuda
+    entrypoint: /app/llama-server
+    container_name: qwen4-llama-server
+    restart: unless-stopped
+    gpus: all
+    volumes:
+      - /mnt/NVME/APPS/qwen4:/models:ro
+    ports:
+      - "11599:8080"
+    command: >
+      -m /models/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf
+      --jinja --load-mode none --cache-reuse 256 --keep -1 -c 65536 --metrics --host 0.0.0.0 --port 8080
+      -ngl 99 -fa on --n-cpu-moe 32 --cache-type-k q4_0 --cache-type-v q4_0 -t 12 -b 4096 --ubatch-size 2048
